@@ -171,7 +171,7 @@ export default function SettingsScreen() {
         <Card>
           <View style={styles.aboutRow}>
             <View style={styles.aboutLogo}>
-              <Text style={styles.aboutGlyph}>Θ</Text>
+              <Text style={styles.aboutGlyph}>T</Text>
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.aboutName}>Theta</Text>

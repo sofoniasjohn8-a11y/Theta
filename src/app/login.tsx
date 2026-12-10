@@ -38,7 +38,7 @@ export default function LoginScreen() {
       <View style={{ flex: 1, justifyContent: 'center', paddingHorizontal: 28 }}>
         <View style={styles.logoWrap}>
           <View style={styles.logoTile}>
-            <Text style={styles.logoGlyph}>Θ</Text>
+            <Text style={styles.logoGlyph}>T</Text>
           </View>
           <Text style={styles.brand}>Theta</Text>
           <Text style={styles.tagline}>Emergency Response Command</Text>

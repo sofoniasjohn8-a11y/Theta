@@ -20,7 +20,7 @@ function Splash() {
           marginBottom: 26,
         }}
       >
-        <Text style={{ color: '#fff', fontSize: 40, fontWeight: '800' }}>Θ</Text>
+        <Text style={{ color: '#fff', fontSize: 32, fontWeight: '800' }}>T</Text>
       </View>
       <ActivityIndicator color={colors.primary} />
     </View>
