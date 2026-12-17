@@ -252,7 +252,12 @@ export default function AccidentDetailScreen() {
             <Text style={styles.sectionTitle}>Update Status</Text>
             <View style={styles.statusRow}>
               {STATUS_FLOW
-                .filter((s) => s.key !== accident.status)
+                .filter((s) => {
+                  const currentIdx = STATUS_FLOW.findIndex((x) => x.key === accident.status);
+                  const thisIdx    = STATUS_FLOW.findIndex((x) => x.key === s.key);
+                  // Only allow moving to the immediate next step
+                  return thisIdx === currentIdx + 1;
+                })
                 .map((s) => (
                   <StatusButton
                     key={s.key}
@@ -264,14 +269,21 @@ export default function AccidentDetailScreen() {
                   />
                 ))}
             </View>
-            <TextInput
-              style={styles.input}
-              placeholder="Add a note for this status change (optional)"
-              placeholderTextColor={colors.textFaint}
-              value={notes}
-              onChangeText={setNotes}
-              multiline
-            />
+            {accident.status === 'RESOLVED' ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', paddingTop: 4 }}>
+                <Ionicons name="checkmark-done-circle" size={18} color={colors.ok} style={{ marginRight: 8 }} />
+                <Text style={{ color: colors.ok, fontSize: 13, fontWeight: '600' }}>This incident is fully resolved.</Text>
+              </View>
+            ) : (
+              <TextInput
+                style={styles.input}
+                placeholder="Add a note for this status change (optional)"
+                placeholderTextColor={colors.textFaint}
+                value={notes}
+                onChangeText={setNotes}
+                multiline
+              />
+            )}
           </View>
         ) : null}
 
