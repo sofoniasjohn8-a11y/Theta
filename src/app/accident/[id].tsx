@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Alert, Text, TextInput, View } from 'react-native';
-import { Link, useLocalSearchParams } from 'expo-router';
+import { Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
 import {
@@ -12,70 +12,107 @@ import {
   submitReport,
   updateAccidentStatus,
 } from '../../services/api';
-import { Screen } from '../../ui/Screen';
-import { PageTitle } from '../../ui/Header';
-import { Card, SectionTitle } from '../../ui/Card';
 import { StatusBadge, Badge } from '../../ui/Badge';
-import { Button } from '../../ui/Button';
 import { EmptyState } from '../../ui/Misc';
-import { colors, radius, statusColors } from '../../theme';
+import { colors, radius, statusColors, statusSoft } from '../../theme';
 import { timeAgo } from '../../utils/timeUtils';
 import type { Accident, AccidentReport, AccidentStatus, Team } from '../../types';
 
-const STATUS_FLOW: AccidentStatus[] = ['PENDING', 'ACKNOWLEDGED', 'ASSIGNED', 'RESOLVED'];
+type IconName = keyof typeof Ionicons.glyphMap;
 
-/** Horizontal status stepper. */
-function StatusStepper({ current }: { current: AccidentStatus }) {
-  const idx = STATUS_FLOW.indexOf(current);
+// ─── Status stepper ───────────────────────────────────────────────────────────
+
+const STATUS_FLOW: { key: AccidentStatus; label: string; icon: IconName }[] = [
+  { key: 'PENDING',      label: 'Pending',      icon: 'alert-circle'   },
+  { key: 'ACKNOWLEDGED', label: 'Acknowledged', icon: 'eye-outline'    },
+  { key: 'ASSIGNED',     label: 'Assigned',     icon: 'people-outline' },
+  { key: 'RESOLVED',     label: 'Resolved',     icon: 'checkmark-done' },
+];
+
+function Stepper({ current }: { current: AccidentStatus }) {
+  const idx = STATUS_FLOW.findIndex((s) => s.key === current);
   return (
-    <View style={{ flexDirection: 'row', marginTop: 4 }}>
+    <View style={styles.stepper}>
       {STATUS_FLOW.map((s, i) => {
-        const done = i <= idx;
-        const c = done ? statusColors[s] : colors.border;
+        const done    = i <= idx;
+        const active  = i === idx;
+        const color   = done ? statusColors[s.key] : colors.borderStrong;
         return (
-          <View key={s} style={{ flex: 1, alignItems: 'center', flexDirection: 'row' }}>
-            <View style={{ alignItems: 'center' }}>
-              <View
-                style={{
-                  width: 22,
-                  height: 22,
-                  borderRadius: 15,
-                  backgroundColor: done ? c : colors.surfaceRaised,
-                  borderWidth: 2,
-                  borderColor: done ? c : colors.borderStrong,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                {done ? <Ionicons name="checkmark" size={13} color="#fff" /> : null}
+          <React.Fragment key={s.key}>
+            <View style={styles.stepItem}>
+              <View style={[styles.stepDot, {
+                backgroundColor: done ? color : colors.surfaceRaised,
+                borderColor: done ? color : colors.borderStrong,
+                transform: [{ scale: active ? 1.2 : 1 }],
+              }]}>
+                <Ionicons
+                  name={done ? 'checkmark' : s.icon}
+                  size={12}
+                  color={done ? '#fff' : colors.textFaint}
+                />
               </View>
-              <Text style={{ color: done ? colors.textDim : colors.textFaint, fontSize: 9, fontWeight: '700', marginTop: 5 }}>
-                {s.slice(0, 4)}
+              <Text style={[styles.stepLabel, { color: done ? color : colors.textFaint }]} numberOfLines={1}>
+                {s.label}
               </Text>
             </View>
             {i < STATUS_FLOW.length - 1 ? (
-              <View style={{ flex: 1, height: 2, backgroundColor: i < idx ? statusColors[STATUS_FLOW[i + 1]] : colors.border, marginHorizontal: 4, marginBottom: 16, borderRadius: 1 }} />
+              <View style={[styles.stepLine, { backgroundColor: i < idx ? statusColors[STATUS_FLOW[i + 1].key] : colors.border }]} />
             ) : null}
-          </View>
+          </React.Fragment>
         );
       })}
     </View>
   );
 }
 
+// ─── Status action button ─────────────────────────────────────────────────────
+
+function StatusButton({ label, color, soft, onPress, disabled }: {
+  label: string; color: string; soft: string; onPress: () => void; disabled: boolean;
+}) {
+  return (
+    <TouchableOpacity
+      onPress={onPress}
+      disabled={disabled}
+      activeOpacity={0.8}
+      style={[styles.statusBtn, { backgroundColor: soft, borderColor: color, opacity: disabled ? 0.5 : 1 }]}
+    >
+      <Text style={[styles.statusBtnText, { color }]}>{label}</Text>
+    </TouchableOpacity>
+  );
+}
+
+// ─── Team row ─────────────────────────────────────────────────────────────────
+
+function TeamRow({ team, selected, onToggle }: { team: Team; selected: boolean; onToggle: () => void }) {
+  return (
+    <TouchableOpacity onPress={onToggle} activeOpacity={0.8} style={[styles.teamRow, selected && styles.teamRowSelected]}>
+      <View style={[styles.teamIcon, { backgroundColor: selected ? colors.primarySoft : colors.surfaceRaised }]}>
+        <Ionicons name="people" size={18} color={selected ? colors.primary : colors.textFaint} />
+      </View>
+      <Text style={[styles.teamName, { color: selected ? colors.text : colors.textDim }]}>{team.name}</Text>
+      <View style={[styles.teamCheck, { backgroundColor: selected ? colors.primary : 'transparent', borderColor: selected ? colors.primary : colors.border }]}>
+        {selected ? <Ionicons name="checkmark" size={12} color="#fff" /> : null}
+      </View>
+    </TouchableOpacity>
+  );
+}
+
+// ─── Main screen ──────────────────────────────────────────────────────────────
+
 export default function AccidentDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { worker } = useAuth();
   const isInstructor = worker?.role === 'INSTRUCTOR';
 
-  const [accident, setAccident] = useState<Accident | null>(null);
-  const [teams, setTeams] = useState<Team[]>([]);
+  const [accident, setAccident]       = useState<Accident | null>(null);
+  const [teams, setTeams]             = useState<Team[]>([]);
   const [selectedTeams, setSelectedTeams] = useState<string[]>([]);
-  const [reports, setReports] = useState<AccidentReport[]>([]);
-  const [notes, setNotes] = useState('');
-  const [reportText, setReportText] = useState('');
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
+  const [reports, setReports]         = useState<AccidentReport[]>([]);
+  const [notes, setNotes]             = useState('');
+  const [reportText, setReportText]   = useState('');
+  const [error, setError]             = useState('');
+  const [busy, setBusy]               = useState(false);
 
   const reload = useCallback(async () => {
     if (!id) return;
@@ -84,20 +121,14 @@ export default function AccidentDetailScreen() {
       setAccident(acc);
       setReports(reps);
       setError('');
-    } catch (e) {
-      setError(apiErrorMessage(e));
-    }
+    } catch (e) { setError(apiErrorMessage(e)); }
   }, [id]);
 
-  useEffect(() => {
-    reload();
-  }, [reload]);
+  useEffect(() => { reload(); }, [reload]);
 
   useEffect(() => {
     if (!isInstructor) return;
-    listTeams()
-      .then(setTeams)
-      .catch(() => setTeams([]));
+    listTeams().then(setTeams).catch(() => setTeams([]));
   }, [isInstructor]);
 
   const doStatus = async (status: AccidentStatus) => {
@@ -105,17 +136,10 @@ export default function AccidentDetailScreen() {
     setBusy(true);
     try {
       await updateAccidentStatus(id, status, notes.trim() || undefined);
-      if (status === 'RESOLVED' && !isInstructor && reportText.trim()) {
-        await submitReport(id, reportText.trim(), true);
-      }
       setNotes('');
-      setReportText('');
       await reload();
-    } catch (e) {
-      Alert.alert('Update failed', apiErrorMessage(e));
-    } finally {
-      setBusy(false);
-    }
+    } catch (e) { Alert.alert('Failed', apiErrorMessage(e)); }
+    finally { setBusy(false); }
   };
 
   const doAssign = async () => {
@@ -125,240 +149,374 @@ export default function AccidentDetailScreen() {
       await assignTeams(id, selectedTeams);
       setSelectedTeams([]);
       await reload();
-    } catch (e) {
-      Alert.alert('Assignment failed', apiErrorMessage(e));
-    } finally {
-      setBusy(false);
-    }
+    } catch (e) { Alert.alert('Failed', apiErrorMessage(e)); }
+    finally { setBusy(false); }
   };
 
-  const doSubmitReport = async () => {
+  const doReport = async () => {
     if (!id || !reportText.trim()) return;
     setBusy(true);
     try {
       await submitReport(id, reportText.trim(), accident?.status !== 'RESOLVED');
       setReportText('');
       await reload();
-    } catch (e) {
-      Alert.alert('Submit failed', apiErrorMessage(e));
-    } finally {
-      setBusy(false);
-    }
+    } catch (e) { Alert.alert('Failed', apiErrorMessage(e)); }
+    finally { setBusy(false); }
   };
 
+  if (!accident && !error) {
+    return (
+      <View style={styles.screen}>
+        <EmptyState icon="sync-outline" title="Loading…" />
+      </View>
+    );
+  }
   if (error && !accident) {
     return (
-      <Screen scroll>
-        <EmptyState icon="cloud-offline-outline" title="Could not load incident" hint={error} />
-      </Screen>
+      <View style={styles.screen}>
+        <EmptyState icon="cloud-offline-outline" title="Could not load" hint={error} />
+      </View>
     );
   }
+  if (!accident) return null;
 
-  if (!accident) {
-    return (
-      <Screen scroll>
-        <EmptyState icon="sync-outline" title="Loading incident…" />
-      </Screen>
-    );
-  }
+  const eventType = (accident as any).severity ?? 'Incident';
+  const isFire    = eventType.toUpperCase().includes('FIRE');
 
   return (
-    <Screen scroll>
-      <PageTitle title="Incident Detail" subtitle={`Reported ${timeAgo(accident.createdAt)}`} />
+    <View style={styles.screen}>
+      <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 60 }} showsVerticalScrollIndicator={false}>
 
-      {/* Identity card */}
-      <Card>
-        <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 14 }}>
-          <View
-            style={{
-              width: 46,
-              height: 46,
-              borderRadius: radius.md,
-              backgroundColor: colors.dangerSoft,
-              alignItems: 'center',
-              justifyContent: 'center',
-              marginRight: 14,
-            }}
-          >
-            <Ionicons name="hardware-chip" size={22} color={colors.danger} />
+        {/* ── Top info card ── */}
+        <View style={styles.infoCard}>
+          {/* Event type banner */}
+          <View style={[styles.eventBanner, { backgroundColor: isFire ? colors.dangerSoft : colors.warnSoft }]}>
+            <Ionicons name={isFire ? 'flame' : 'car-sport'} size={18} color={isFire ? colors.danger : colors.warn} style={{ marginRight: 8 }} />
+            <Text style={[styles.eventType, { color: isFire ? colors.danger : colors.warn }]}>
+              {eventType.toUpperCase()} ALERT
+            </Text>
+            <StatusBadge status={accident.status} />
+          </View>
+
+          {/* Device + time */}
+          <View style={styles.deviceRow}>
+            <View style={[styles.deviceIcon, { backgroundColor: isFire ? colors.dangerSoft : colors.warnSoft }]}>
+              <Ionicons name="hardware-chip-outline" size={22} color={isFire ? colors.danger : colors.warn} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.deviceId}>
+                {accident.deviceId ? `Device: ${accident.deviceId}` : `ID: ${accident.id.slice(0, 12)}`}
+              </Text>
+              <Text style={styles.deviceTime}>Reported {timeAgo(accident.createdAt)}</Text>
+            </View>
+          </View>
+
+          {/* Stepper */}
+          <Stepper current={accident.status} />
+
+          {/* Notes */}
+          {accident.notes ? (
+            <View style={styles.notesBox}>
+              <Ionicons name="document-text-outline" size={14} color={colors.textFaint} style={{ marginRight: 6 }} />
+              <Text style={styles.notesText}>{accident.notes}</Text>
+            </View>
+          ) : null}
+        </View>
+
+        {/* ── Location button — prominent, outside card ── */}
+        <TouchableOpacity
+          activeOpacity={0.85}
+          style={styles.locationBtn}
+          onPress={() => {
+            router.push({
+              pathname: '/accident/[id]/location',
+              params: { id: accident.id, lat: String(accident.latitude), lng: String(accident.longitude) },
+            });
+          }}
+        >
+          <View style={styles.locationBtnIcon}>
+            <Ionicons name="navigate" size={22} color="#fff" />
           </View>
           <View style={{ flex: 1 }}>
-            <Text style={{ color: colors.text, fontSize: 17, fontWeight: '800' }}>
-              Device {accident.deviceId || accident.id.slice(0, 8)}
-            </Text>
-            <Text style={{ color: colors.textFaint, fontSize: 12, marginTop: 2 }}>
+            <Text style={styles.locationBtnTitle}>View Location & Get Directions</Text>
+            <Text style={styles.locationBtnSub}>
               {accident.latitude.toFixed(6)}, {accident.longitude.toFixed(6)}
             </Text>
           </View>
-          <StatusBadge status={accident.status} />
-        </View>
+          <Ionicons name="chevron-forward" size={18} color="#A5B4FC" />
+        </TouchableOpacity>
 
-        <StatusStepper current={accident.status} />
-
-        <Link
-          href={{
-            pathname: '/accident/[id]/location',
-            params: { id: accident.id, lat: String(accident.latitude), lng: String(accident.longitude) },
-          }}
-        >
-          <View
-            style={{
-              marginTop: 16,
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'center',
-              backgroundColor: colors.primarySoft,
-              borderRadius: radius.md,
-              paddingVertical: 13,
-            }}
-          >
-            <Ionicons name="navigate" size={17} color="#A5B4FC" style={{ marginRight: 8 }} />
-            <Text style={{ color: '#A5B4FC', fontSize: 14, fontWeight: '700' }}>Open map & get directions</Text>
-          </View>
-        </Link>
-      </Card>
-
-      {/* Status actions */}
-      <SectionTitle title="Update status" style={{ marginTop: 16 }} />
-      <Card>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
-          {STATUS_FLOW.filter((s) => s !== accident.status).map((s) => (
-            <View key={s} style={{ marginRight: 8, marginBottom: 8 }}>
-              <Button label={s} size="sm" variant="outline" disabled={busy} onPress={() => doStatus(s)} />
-            </View>
-          ))}
-        </View>
-        <TextInput
-          style={{
-            backgroundColor: colors.bg,
-            color: colors.text,
-            borderWidth: 1.5,
-            borderColor: colors.border,
-            borderRadius: radius.md,
-            paddingHorizontal: 14,
-            paddingVertical: 12,
-            fontSize: 14,
-            marginTop: 6,
-          }}
-          placeholder="Optional notes for this change…"
-          placeholderTextColor={colors.textFaint}
-          value={notes}
-          onChangeText={setNotes}
-          multiline
-        />
-      </Card>
-
-      {/* Team assignment (instructor) */}
-      {isInstructor ? (
-        <>
-          <SectionTitle title="Assign teams" style={{ marginTop: 16 }} />
-          <Card>
-            {accident.assignedTeams && accident.assignedTeams.length > 0 ? (
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: 12 }}>
-                {accident.assignedTeams.map((t) => (
-                  <Badge key={t} label={t} color={colors.ok} bg={colors.okSoft} style={{ marginRight: 6, marginBottom: 6 }} />
+        {/* ── Update status ── */}
+        {isInstructor ? (
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Update Status</Text>
+            <View style={styles.statusRow}>
+              {STATUS_FLOW
+                .filter((s) => s.key !== accident.status)
+                .map((s) => (
+                  <StatusButton
+                    key={s.key}
+                    label={s.label}
+                    color={statusColors[s.key]}
+                    soft={statusSoft[s.key]}
+                    disabled={busy}
+                    onPress={() => doStatus(s.key)}
+                  />
                 ))}
-              </View>
-            ) : null}
-            {teams.length === 0 ? (
-              <Text style={{ color: colors.textFaint, fontSize: 13 }}>No teams available. Create teams first.</Text>
-            ) : (
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
-                {teams.map((t) => {
-                  const on = selectedTeams.includes(t.id);
-                  return (
-                    <View
-                      key={t.id}
-                      style={{
-                        borderWidth: 1.5,
-                        borderColor: on ? colors.primary : colors.border,
-                        backgroundColor: on ? colors.primarySoft : 'transparent',
-                        borderRadius: radius.pill,
-                        paddingHorizontal: 14,
-                        paddingVertical: 8,
-                        marginRight: 8,
-                        marginBottom: 8,
-                      }}
-                    >
-                      <Text
-                        style={{ color: on ? '#A5B4FC' : colors.textDim, fontSize: 13, fontWeight: '600' }}
-                        onPress={() =>
-                          setSelectedTeams((prev) =>
-                            on ? prev.filter((x) => x !== t.id) : [...prev, t.id],
-                          )
-                        }
-                      >
-                        {on ? '✓ ' : ''}{t.name}
-                      </Text>
-                    </View>
-                  );
-                })}
-              </View>
-            )}
-            <Button
-              label={`Dispatch ${selectedTeams.length || ''} team${selectedTeams.length === 1 ? '' : 's'}`.trim()}
-              icon="send"
-              full
-              disabled={selectedTeams.length === 0 || busy}
-              onPress={doAssign}
-              style={{ marginTop: 10 }}
-            />
-          </Card>
-        </>
-      ) : null}
-
-      {/* Report */}
-      <SectionTitle title={isInstructor ? 'Closing notes' : 'Field report'} style={{ marginTop: 16 }} />
-      <Card>
-        <TextInput
-          style={{
-            backgroundColor: colors.bg,
-            color: colors.text,
-            borderWidth: 1.5,
-            borderColor: colors.border,
-            borderRadius: radius.md,
-            paddingHorizontal: 14,
-            paddingVertical: 12,
-            fontSize: 14,
-            height: 100,
-            textAlignVertical: 'top',
-          }}
-          placeholder={isInstructor ? 'Closing notes for the record…' : 'Describe on-scene findings and actions…'}
-          placeholderTextColor={colors.textFaint}
-          value={reportText}
-          onChangeText={setReportText}
-          multiline
-        />
-        <Button
-          label="Submit report"
-          icon="document-text-outline"
-          full
-          disabled={!reportText.trim() || busy}
-          onPress={doSubmitReport}
-          style={{ marginTop: 12 }}
-        />
-      </Card>
-
-      {/* Reports */}
-      <SectionTitle title={`Reports (${reports.length})`} style={{ marginTop: 16 }} />
-      {reports.length === 0 ? (
-        <EmptyState icon="chatbox-ellipses-outline" title="No reports yet" hint="Field reports submitted by response teams will appear here." />
-      ) : (
-        reports.map((r) => (
-          <Card key={r.id} style={{ marginBottom: 12 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-              <Text style={{ color: colors.textDim, fontSize: 12, fontWeight: '600' }}>Worker {r.workerId.slice(0, 8)}</Text>
-              <Badge
-                label={r.resolved ? 'RESOLVED' : 'IN PROGRESS'}
-                color={r.resolved ? colors.ok : colors.warn}
-                bg={r.resolved ? colors.okSoft : colors.warnSoft}
-              />
             </View>
-            <Text style={{ color: colors.text, fontSize: 14, lineHeight: 20 }}>{r.reportText}</Text>
-            <Text style={{ color: colors.textFaint, fontSize: 11, marginTop: 8 }}>{timeAgo(r.createdAt)}</Text>
-          </Card>
-        ))
-      )}
-    </Screen>
+            <TextInput
+              style={styles.input}
+              placeholder="Add a note for this status change (optional)"
+              placeholderTextColor={colors.textFaint}
+              value={notes}
+              onChangeText={setNotes}
+              multiline
+            />
+          </View>
+        ) : null}
+
+        {/* ── Assign teams (instructor only) ── */}
+        {isInstructor ? (
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Assign Response Teams</Text>
+            {teams.length === 0 ? (
+              <Text style={styles.emptyText}>No teams found. Create teams first from the main menu.</Text>
+            ) : (
+              <>
+                {teams.map((t) => (
+                  <TeamRow
+                    key={t.id}
+                    team={t}
+                    selected={selectedTeams.includes(t.id)}
+                    onToggle={() =>
+                      setSelectedTeams((prev) =>
+                        prev.includes(t.id) ? prev.filter((x) => x !== t.id) : [...prev, t.id],
+                      )
+                    }
+                  />
+                ))}
+                <TouchableOpacity
+                  onPress={doAssign}
+                  disabled={selectedTeams.length === 0 || busy}
+                  activeOpacity={0.85}
+                  style={[styles.dispatchBtn, { opacity: selectedTeams.length === 0 || busy ? 0.5 : 1 }]}
+                >
+                  <Ionicons name="send" size={18} color="#fff" style={{ marginRight: 10 }} />
+                  <Text style={styles.dispatchBtnText}>
+                    Dispatch {selectedTeams.length > 0 ? `${selectedTeams.length} ` : ''}
+                    {selectedTeams.length === 1 ? 'Team' : 'Teams'}
+                  </Text>
+                </TouchableOpacity>
+              </>
+            )}
+          </View>
+        ) : null}
+
+        {/* ── Field report — TEAM ONLY ── */}
+        {!isInstructor ? (
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Submit Field Report</Text>
+            <TextInput
+              style={[styles.input, { height: 100, textAlignVertical: 'top' }]}
+              placeholder="Describe what you found on the scene and actions taken…"
+              placeholderTextColor={colors.textFaint}
+              value={reportText}
+              onChangeText={setReportText}
+              multiline
+            />
+            <TouchableOpacity
+              onPress={doReport}
+              disabled={!reportText.trim() || busy}
+              activeOpacity={0.85}
+              style={[styles.reportBtn, { opacity: !reportText.trim() || busy ? 0.5 : 1 }]}
+            >
+              <Ionicons name="document-text" size={17} color="#fff" style={{ marginRight: 8 }} />
+              <Text style={styles.reportBtnText}>Submit Report</Text>
+            </TouchableOpacity>
+          </View>
+        ) : null}
+
+        {/* ── Reports list ── */}
+        {reports.length > 0 ? (
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Reports ({reports.length})</Text>
+            {reports.map((r) => (
+              <View key={r.id} style={styles.reportCard}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+                  <Text style={styles.reportWorker}>Worker {r.workerId.slice(0, 8)}</Text>
+                  <Badge
+                    label={r.resolved ? 'RESOLVED' : 'IN PROGRESS'}
+                    color={r.resolved ? colors.ok : colors.warn}
+                    bg={r.resolved ? colors.okSoft : colors.warnSoft}
+                  />
+                </View>
+                <Text style={styles.reportBody}>{r.reportText}</Text>
+                <Text style={styles.reportTime}>{timeAgo(r.createdAt)}</Text>
+              </View>
+            ))}
+          </View>
+        ) : null}
+      </ScrollView>
+    </View>
   );
 }
+
+// ─── Styles ───────────────────────────────────────────────────────────────────
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: colors.bg },
+
+  /* Info card */
+  infoCard: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    overflow: 'hidden',
+    marginBottom: 16,
+  },
+  eventBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+  },
+  eventType: { fontSize: 13, fontWeight: '800', letterSpacing: 0.5, flex: 1 },
+  deviceRow: { flexDirection: 'row', alignItems: 'center', padding: 16, paddingBottom: 0 },
+  deviceIcon: { width: 44, height: 44, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', marginRight: 14 },
+  deviceId: { color: colors.text, fontSize: 16, fontWeight: '700' },
+  deviceTime: { color: colors.textFaint, fontSize: 12, marginTop: 3 },
+
+  /* Stepper */
+  stepper: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 18 },
+  stepItem: { alignItems: 'center', width: 60 },
+  stepDot: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 6,
+  },
+  stepLabel: { fontSize: 10, fontWeight: '700', textAlign: 'center' },
+  stepLine: { flex: 1, height: 2, borderRadius: 1, marginBottom: 20 },
+
+  /* Location button */
+  locationBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.primary,
+    borderRadius: radius.lg,
+    padding: 16,
+    marginBottom: 16,
+  },
+  locationBtnIcon: {
+    width: 42,
+    height: 42,
+    borderRadius: radius.md,
+    backgroundColor: 'rgba(255,255,255,0.2)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 14,
+  },
+  locationBtnTitle: { color: '#fff', fontSize: 15, fontWeight: '700' },
+  locationBtnSub: { color: 'rgba(255,255,255,0.7)', fontSize: 12, marginTop: 2 },
+
+  /* Notes + map (keep for map btn inside card) */
+  notesBox: { flexDirection: 'row', alignItems: 'flex-start', marginHorizontal: 16, marginBottom: 12, backgroundColor: colors.surfaceRaised, borderRadius: radius.md, padding: 12 },
+  notesText: { color: colors.textDim, fontSize: 13, flex: 1, lineHeight: 18 },
+  mapBtn: { flexDirection: 'row', alignItems: 'center', margin: 16, marginTop: 4, backgroundColor: colors.primarySoft, borderRadius: radius.md, padding: 13 },
+  mapBtnText: { color: '#A5B4FC', fontSize: 13, fontWeight: '600' },
+
+  /* Sections */
+  section: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: 16,
+    marginBottom: 16,
+  },
+  sectionTitle: { color: colors.text, fontSize: 15, fontWeight: '700', marginBottom: 14 },
+  emptyText: { color: colors.textFaint, fontSize: 13 },
+
+  /* Status buttons */
+  statusRow: { flexDirection: 'row', flexWrap: 'wrap', marginBottom: 12 },
+  statusBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1.5,
+    borderRadius: radius.md,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    marginRight: 8,
+    marginBottom: 8,
+  },
+  statusBtnText: { fontSize: 13, fontWeight: '700' },
+
+  /* Team rows */
+  teamRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.surfaceRaised,
+    borderRadius: radius.md,
+    borderWidth: 1.5,
+    borderColor: colors.border,
+    padding: 14,
+    marginBottom: 10,
+  },
+  teamRowSelected: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
+  teamIcon: { width: 36, height: 36, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', marginRight: 12 },
+  teamName: { flex: 1, fontSize: 15, fontWeight: '600' },
+  teamCheck: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+
+  /* Dispatch button */
+  dispatchBtn: {
+    backgroundColor: colors.primary,
+    borderRadius: radius.md,
+    height: 50,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 4,
+  },
+  dispatchBtnText: { color: '#fff', fontSize: 15, fontWeight: '700' },
+
+  /* Input */
+  input: {
+    backgroundColor: colors.bg,
+    color: colors.text,
+    borderWidth: 1.5,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    fontSize: 14,
+    marginBottom: 12,
+  },
+
+  /* Report button */
+  reportBtn: {
+    backgroundColor: colors.ok,
+    borderRadius: radius.md,
+    height: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  reportBtnText: { color: '#fff', fontSize: 15, fontWeight: '700' },
+
+  /* Report cards */
+  reportCard: {
+    backgroundColor: colors.surfaceRaised,
+    borderRadius: radius.md,
+    padding: 14,
+    marginBottom: 10,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  reportWorker: { color: colors.textDim, fontSize: 12, fontWeight: '600' },
+  reportBody: { color: colors.text, fontSize: 14, lineHeight: 20 },
+  reportTime: { color: colors.textFaint, fontSize: 11, marginTop: 8 },
+});
