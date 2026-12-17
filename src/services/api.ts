@@ -88,13 +88,37 @@ export async function deleteWorker(id: string) {
 }
 
 // ---- Accidents ----
+
+/** Normalize snake_case backend fields to camelCase. */
+function normalizeAccident(raw: any): Accident {
+  return {
+    id:            raw.id,
+    deviceId:      raw.deviceId          ?? raw.device_id          ?? '',
+    latitude:      Number(raw.latitude),
+    longitude:     Number(raw.longitude),
+    status:        raw.status            as AccidentStatus,
+    severity:      raw.severity          ?? raw.event_type,
+    notes:         raw.notes,
+    createdAt:     raw.createdAt         ?? raw.created_at          ?? '',
+    updatedAt:     raw.updatedAt         ?? raw.updated_at,
+    assignedTeams: raw.assignedTeams     ?? raw.assigned_teams
+                   ?? (raw.assigned_team_name ? [raw.assigned_team_name] : undefined),
+  };
+}
+
 export async function listAccidents(status?: AccidentStatus): Promise<Accident[]> {
-  const res = await api.get<Accident[]>('/api/accidents', { params: status ? { status } : undefined });
-  return Array.isArray(res.data) ? res.data : (res.data as any)?.accidents ?? [];
+  const res = await api.get<any>('/api/accidents', { params: status ? { status } : undefined });
+  const raw: any[] = Array.isArray(res.data)
+    ? res.data
+    : (res.data as any)?.incidents
+    ?? (res.data as any)?.accidents
+    ?? [];
+  return raw.map(normalizeAccident);
 }
 export async function getAccident(id: string): Promise<Accident> {
-  const res = await api.get<Accident>(`/api/accidents/${id}`);
-  return res.data;
+  const res = await api.get<any>(`/api/accidents/${id}`);
+  const raw = (res.data as any)?.incident ?? (res.data as any)?.accident ?? res.data;
+  return normalizeAccident(raw);
 }
 export async function updateAccidentStatus(id: string, status: AccidentStatus, notes?: string) {
   await api.patch(`/api/accidents/${id}/status`, { status, notes });
@@ -104,9 +128,21 @@ export async function assignTeams(accidentId: string, teamIds: string[]) {
 }
 
 // ---- Reports ----
+function normalizeReport(raw: any): AccidentReport {
+  return {
+    id:          raw.id,
+    accidentId:  raw.accidentId  ?? raw.accident_id  ?? '',
+    workerId:    raw.workerId    ?? raw.worker_id     ?? '',
+    reportText:  raw.reportText  ?? raw.report_text   ?? '',
+    resolved:    raw.resolved    ?? false,
+    createdAt:   raw.createdAt   ?? raw.created_at    ?? '',
+  };
+}
+
 export async function getAccidentReports(accidentId: string): Promise<AccidentReport[]> {
-  const res = await api.get<AccidentReport[]>(`/api/accidents/${accidentId}/reports`);
-  return Array.isArray(res.data) ? res.data : (res.data as any)?.reports ?? [];
+  const res = await api.get<any>(`/api/accidents/${accidentId}/reports`);
+  const raw: any[] = Array.isArray(res.data) ? res.data : (res.data as any)?.reports ?? [];
+  return raw.map(normalizeReport);
 }
 export async function submitReport(accidentId: string, reportText: string, resolved: boolean) {
   await api.post(`/api/accidents/${accidentId}/report`, { reportText, resolved });

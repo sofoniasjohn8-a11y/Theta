@@ -28,7 +28,9 @@ export function AccidentCard({ accident, onPress }: { accident: Accident; onPres
         <View style={{ flex: 1 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
             <Text style={{ color: colors.text, fontSize: 15, fontWeight: '700' }} numberOfLines={1}>
-              {accident.deviceId ? `Device ${accident.deviceId}` : `Incident ${accident.id.slice(0, 8)}`}
+              {accident.deviceId
+                ? `Device ${accident.deviceId}`
+                : `Incident ${accident.id.slice(0, 8)}`}
             </Text>
           </View>
           <Text style={{ color: colors.textFaint, fontSize: 12, marginTop: 3 }}>
