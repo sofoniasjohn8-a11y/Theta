@@ -8,25 +8,20 @@
     "userInterfaceStyle": "automatic",
     "scheme": "theta",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "icon": "./assets/icon.png"
     },
     "android": {
       "package": "com.theta.emergency",
+      "icon": "./assets/icon.png",
       "adaptiveIcon": {
-        "backgroundColor": "#0f1115",
-        "foregroundImage": "./assets/android-icon-foreground.png",
-        "backgroundImage": "./assets/android-icon-background.png",
-        "monochromeImage": "./assets/android-icon-monochrome.png"
-      },
-      "config": {
-        "googleMaps": {
-          "apiKey": ""
-        }
+        "foregroundImage": "./assets/icon.png",
+        "backgroundColor": "#0f1115"
       },
       "predictiveBackGestureEnabled": false
     },
     "web": {
-      "favicon": "./assets/favicon.png"
+      "favicon": "./assets/icon.png"
     },
     "plugins": [
       "expo-router",
