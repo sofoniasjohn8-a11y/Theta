@@ -5,7 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../context/AuthContext';
 import { RoleGuard } from '../components/RoleGuard';
 import { usePolling } from '../hooks/usePolling';
-import { getAccident, listAccidents } from '../services/api';
+import { listAccidents } from '../services/api';
 import { AccidentCard } from '../components/AccidentCard';
 import { Screen } from '../ui/Screen';
 import { HomeHeader } from '../ui/Header';
@@ -19,41 +19,20 @@ export default function TeamPortalScreen() {
   const { worker, signOut } = useAuth();
   const [tab, setTab] = useState('active');
 
-  // Fetch full details for each incident so we have the assignments[] array
-  const fetchMyIncidents = async (): Promise<Accident[]> => {
-    const all = await listAccidents();
-    const active = all.filter((a) => a.status !== 'RESOLVED');
-    const detailed = await Promise.all(
-      active.map((a) => getAccident(a.id).catch(() => a)),
-    );
-    const resolved = all.filter((a) => a.status === 'RESOLVED');
-    return [...detailed, ...resolved];
-  };
-
+  // Backend now correctly returns only assigned incidents for TEAM token
+  // No need to fetch individual details — assigned_team_id is in the list
   const { data, refresh, refreshing } = usePolling<Accident[]>(
-    fetchMyIncidents,
+    () => listAccidents(),
     15000,
   );
 
   const { myActive, myResolved } = useMemo(() => {
-    const all    = data ?? [];
-    const teamId = worker?.team_id;
-    if (!teamId) return { myActive: [], myResolved: [] };
-
-    const mine = all.filter((a) => {
-      // Check assignments array (from full detail fetch)
-      if (a.assignments && a.assignments.length > 0) {
-        return a.assignments.some((asgn) => asgn.team_id === teamId);
-      }
-      // Fallback to assignedTeamId
-      return a.assignedTeamId === teamId;
-    });
-
+    const all = data ?? [];
     return {
-      myActive:   mine.filter((a) => a.status !== 'RESOLVED'),
-      myResolved: mine.filter((a) => a.status === 'RESOLVED'),
+      myActive:   all.filter((a) => a.status !== 'RESOLVED'),
+      myResolved: all.filter((a) => a.status === 'RESOLVED'),
     };
-  }, [data, worker?.team_id]);
+  }, [data]);
 
   const emailName = (worker?.email ?? '').split('@')[0];
   const incidents = tab === 'active' ? myActive : myResolved;
