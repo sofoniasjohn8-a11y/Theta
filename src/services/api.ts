@@ -142,11 +142,11 @@ export async function assignTeams(accidentId: string, teamIds: string[]) {
 function normalizeReport(raw: any): AccidentReport {
   return {
     id:          raw.id,
-    accidentId:  raw.accidentId  ?? raw.accident_id  ?? '',
-    workerId:    raw.workerId    ?? raw.worker_id     ?? '',
+    accidentId:  raw.accidentId  ?? raw.incident_id  ?? raw.accident_id  ?? '',
+    workerId:    raw.workerId    ?? raw.worker_id     ?? raw.submitted_by ?? '',
     reportText:  raw.reportText  ?? raw.report_text   ?? '',
     resolved:    raw.resolved    ?? false,
-    createdAt:   raw.createdAt   ?? raw.created_at    ?? '',
+    createdAt:   raw.createdAt   ?? raw.created_at    ?? raw.submitted_at ?? '',
   };
 }
 

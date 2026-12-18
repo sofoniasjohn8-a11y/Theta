@@ -22,9 +22,13 @@ export default function ReportsScreen() {
 
   const load = async () => {
     try {
-      const resolved = (await listAccidents('RESOLVED')) as Accident[];
+      // Fetch reports from all non-pending incidents (ACKNOWLEDGED, ASSIGNED, RESOLVED)
+      const all = (await listAccidents()) as Accident[];
+      const withReports = all.filter((a) =>
+        a.status === 'ASSIGNED' || a.status === 'RESOLVED' || a.status === 'ACKNOWLEDGED',
+      );
       const nested = await Promise.all(
-        resolved.map(async (a) => {
+        withReports.map(async (a) => {
           try {
             const reps = await getAccidentReports(a.id);
             return reps.map((r) => ({ ...r, accidentDeviceId: a.deviceId || a.id.slice(0, 8) }));
