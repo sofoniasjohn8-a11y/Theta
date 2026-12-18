@@ -255,19 +255,32 @@ export default function AccidentDetailScreen() {
                 .filter((s) => {
                   const currentIdx = STATUS_FLOW.findIndex((x) => x.key === accident.status);
                   const thisIdx    = STATUS_FLOW.findIndex((x) => x.key === s.key);
-                  // Only allow moving to the immediate next step
                   return thisIdx === currentIdx + 1;
                 })
-                .map((s) => (
-                  <StatusButton
-                    key={s.key}
-                    label={s.label}
-                    color={statusColors[s.key]}
-                    soft={statusSoft[s.key]}
-                    disabled={busy}
-                    onPress={() => doStatus(s.key)}
-                  />
-                ))}
+                .map((s) => {
+                  // Block moving to ASSIGNED unless at least one team is selected
+                  const blockedAssign =
+                    s.key === 'ASSIGNED' && selectedTeams.length === 0;
+                  return (
+                    <View key={s.key}>
+                      <StatusButton
+                        label={s.label}
+                        color={blockedAssign ? colors.textFaint : statusColors[s.key]}
+                        soft={blockedAssign ? colors.surfaceRaised : statusSoft[s.key]}
+                        disabled={busy || blockedAssign}
+                        onPress={() => doStatus(s.key)}
+                      />
+                      {blockedAssign ? (
+                        <View style={styles.blockHint}>
+                          <Ionicons name="information-circle-outline" size={14} color={colors.warn} style={{ marginRight: 6 }} />
+                          <Text style={styles.blockHintText}>
+                            Select and dispatch at least one team below before marking as Assigned.
+                          </Text>
+                        </View>
+                      ) : null}
+                    </View>
+                  );
+                })}
             </View>
             {accident.status === 'RESOLVED' ? (
               <View style={{ flexDirection: 'row', alignItems: 'center', paddingTop: 4 }}>
@@ -452,6 +465,23 @@ const styles = StyleSheet.create({
   },
   sectionTitle: { color: colors.text, fontSize: 15, fontWeight: '700', marginBottom: 14 },
   emptyText: { color: colors.textFaint, fontSize: 13 },
+
+  /* Block hint */
+  blockHint: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    backgroundColor: colors.warnSoft,
+    borderRadius: radius.md,
+    padding: 10,
+    marginTop: 8,
+    marginBottom: 4,
+  },
+  blockHintText: {
+    color: colors.warn,
+    fontSize: 12,
+    lineHeight: 17,
+    flex: 1,
+  },
 
   /* Status buttons */
   statusRow: { flexDirection: 'row', flexWrap: 'wrap', marginBottom: 12 },
