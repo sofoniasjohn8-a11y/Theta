@@ -91,19 +91,29 @@ export async function deleteWorker(id: string) {
 
 /** Normalize snake_case backend fields to camelCase. */
 function normalizeAccident(raw: any): Accident {
+  // assignments array — present on single GET, absent on list GET
+  const assignments: { team_id: string; team_name: string; assigned_at: string }[] =
+    raw.assignments ?? [];
+
+  // assigned_team_id on the list endpoint (may be null)
+  const assignedTeamId: string | null =
+    raw.assignedTeamId ??
+    raw.assigned_team_id ??
+    (assignments.length > 0 ? assignments[0].team_id : null);
+
   return {
     id:             raw.id,
-    deviceId:       raw.deviceId          ?? raw.device_id          ?? '',
+    deviceId:       raw.deviceId   ?? raw.device_id   ?? '',
     latitude:       Number(raw.latitude),
     longitude:      Number(raw.longitude),
-    status:         raw.status            as AccidentStatus,
-    severity:       raw.severity          ?? raw.event_type,
+    status:         raw.status     as AccidentStatus,
+    severity:       raw.severity   ?? raw.event_type,
     notes:          raw.notes,
-    createdAt:      raw.createdAt         ?? raw.created_at          ?? '',
-    updatedAt:      raw.updatedAt         ?? raw.updated_at,
-    assignedTeams:  raw.assignedTeams     ?? raw.assigned_teams
-                    ?? (raw.assigned_team_name ? [raw.assigned_team_name] : undefined),
-    assignedTeamId: raw.assignedTeamId    ?? raw.assigned_team_id    ?? null,
+    createdAt:      raw.createdAt  ?? raw.created_at  ?? '',
+    updatedAt:      raw.updatedAt  ?? raw.updated_at,
+    assignedTeamId,
+    assignments,
+    assignedTeams:  assignments.map((a) => a.team_name),
   };
 }
 

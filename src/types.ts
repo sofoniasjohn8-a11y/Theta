@@ -28,6 +28,7 @@ export interface Accident {
   updatedAt?: string;
   assignedTeams?: string[];
   assignedTeamId?: string | null;
+  assignments?: { team_id: string; team_name: string; assigned_at: string }[];
 }
 
 export interface AccidentReport {

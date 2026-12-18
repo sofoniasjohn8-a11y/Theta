@@ -5,7 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../context/AuthContext';
 import { RoleGuard } from '../components/RoleGuard';
 import { usePolling } from '../hooks/usePolling';
-import { listAccidents } from '../services/api';
+import { getAccident, listAccidents } from '../services/api';
 import { AccidentCard } from '../components/AccidentCard';
 import { Screen } from '../ui/Screen';
 import { HomeHeader } from '../ui/Header';
@@ -19,24 +19,39 @@ export default function TeamPortalScreen() {
   const { worker, signOut } = useAuth();
   const [tab, setTab] = useState('active');
 
+  // Fetch full details for each incident so we have the assignments[] array
+  const fetchMyIncidents = async (): Promise<Accident[]> => {
+    const all = await listAccidents();
+    const active = all.filter((a) => a.status !== 'RESOLVED');
+    const detailed = await Promise.all(
+      active.map((a) => getAccident(a.id).catch(() => a)),
+    );
+    const resolved = all.filter((a) => a.status === 'RESOLVED');
+    return [...detailed, ...resolved];
+  };
+
   const { data, refresh, refreshing } = usePolling<Accident[]>(
-    () => listAccidents(),
-    10000,
+    fetchMyIncidents,
+    15000,
   );
 
-  const { myActive, myResolved, isAssigned } = useMemo(() => {
-    const all = data ?? [];
+  const { myActive, myResolved } = useMemo(() => {
+    const all    = data ?? [];
     const teamId = worker?.team_id;
+    if (!teamId) return { myActive: [], myResolved: [] };
 
-    // Filter to only incidents assigned to this worker's team
-    const mine = teamId
-      ? all.filter((a) => a.assignedTeamId === teamId)
-      : [];
+    const mine = all.filter((a) => {
+      // Check assignments array (from full detail fetch)
+      if (a.assignments && a.assignments.length > 0) {
+        return a.assignments.some((asgn) => asgn.team_id === teamId);
+      }
+      // Fallback to assignedTeamId
+      return a.assignedTeamId === teamId;
+    });
 
     return {
       myActive:   mine.filter((a) => a.status !== 'RESOLVED'),
       myResolved: mine.filter((a) => a.status === 'RESOLVED'),
-      isAssigned: !!teamId,
     };
   }, [data, worker?.team_id]);
 
