@@ -6,6 +6,7 @@ import { useAuth } from '../../context/AuthContext';
 import {
   apiErrorMessage,
   assignTeams,
+  deleteAccident,
   getAccident,
   getAccidentReports,
   listTeams,
@@ -162,6 +163,32 @@ export default function AccidentDetailScreen() {
       await reload();
     } catch (e) { Alert.alert('Failed', apiErrorMessage(e)); }
     finally { setBusy(false); }
+  };
+
+  const doDelete = async () => {
+    if (!id) return;
+    Alert.alert(
+      'Delete incident',
+      'This will permanently remove the incident and all its reports. This cannot be undone.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            setBusy(true);
+            try {
+              await deleteAccident(id);
+              router.back();
+            } catch (e) {
+              Alert.alert('Failed', apiErrorMessage(e));
+            } finally {
+              setBusy(false);
+            }
+          },
+        },
+      ],
+    );
   };
 
   if (!accident && !error) {
@@ -381,6 +408,20 @@ export default function AccidentDetailScreen() {
             ))}
           </View>
         ) : null}
+        {/* ── Delete incident (instructor only) ── */}
+        {isInstructor ? (
+          <View style={styles.section}>
+            <TouchableOpacity
+              onPress={doDelete}
+              disabled={busy}
+              activeOpacity={0.85}
+              style={[styles.deleteBtn, { opacity: busy ? 0.5 : 1 }]}
+            >
+              <Ionicons name="trash-outline" size={18} color={colors.danger} style={{ marginRight: 10 }} />
+              <Text style={styles.deleteBtnText}>Delete this incident</Text>
+            </TouchableOpacity>
+          </View>
+        ) : null}
       </ScrollView>
     </View>
   );
@@ -548,6 +589,23 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   reportBtnText: { color: '#fff', fontSize: 15, fontWeight: '700' },
+
+  /* Delete button */
+  deleteBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.dangerSoft,
+    borderWidth: 1.5,
+    borderColor: colors.danger + '55',
+    borderRadius: radius.md,
+    paddingVertical: 14,
+  },
+  deleteBtnText: {
+    color: colors.danger,
+    fontSize: 15,
+    fontWeight: '700',
+  },
 
   /* Report cards */
   reportCard: {

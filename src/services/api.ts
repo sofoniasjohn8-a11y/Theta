@@ -138,6 +138,10 @@ export async function assignTeams(accidentId: string, teamIds: string[]) {
   await api.post(`/api/accidents/${accidentId}/assign`, { teamIds });
 }
 
+export async function deleteAccident(id: string): Promise<void> {
+  await api.delete(`/api/accidents/${id}`);
+}
+
 // ---- Reports ----
 function normalizeReport(raw: any): AccidentReport {
   return {
