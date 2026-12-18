@@ -27,6 +27,7 @@ export interface Accident {
   createdAt: string;
   updatedAt?: string;
   assignedTeams?: string[];
+  assignedTeamId?: string | null;
 }
 
 export interface AccidentReport {

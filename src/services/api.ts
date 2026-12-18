@@ -92,17 +92,18 @@ export async function deleteWorker(id: string) {
 /** Normalize snake_case backend fields to camelCase. */
 function normalizeAccident(raw: any): Accident {
   return {
-    id:            raw.id,
-    deviceId:      raw.deviceId          ?? raw.device_id          ?? '',
-    latitude:      Number(raw.latitude),
-    longitude:     Number(raw.longitude),
-    status:        raw.status            as AccidentStatus,
-    severity:      raw.severity          ?? raw.event_type,
-    notes:         raw.notes,
-    createdAt:     raw.createdAt         ?? raw.created_at          ?? '',
-    updatedAt:     raw.updatedAt         ?? raw.updated_at,
-    assignedTeams: raw.assignedTeams     ?? raw.assigned_teams
-                   ?? (raw.assigned_team_name ? [raw.assigned_team_name] : undefined),
+    id:             raw.id,
+    deviceId:       raw.deviceId          ?? raw.device_id          ?? '',
+    latitude:       Number(raw.latitude),
+    longitude:      Number(raw.longitude),
+    status:         raw.status            as AccidentStatus,
+    severity:       raw.severity          ?? raw.event_type,
+    notes:          raw.notes,
+    createdAt:      raw.createdAt         ?? raw.created_at          ?? '',
+    updatedAt:      raw.updatedAt         ?? raw.updated_at,
+    assignedTeams:  raw.assignedTeams     ?? raw.assigned_teams
+                    ?? (raw.assigned_team_name ? [raw.assigned_team_name] : undefined),
+    assignedTeamId: raw.assignedTeamId    ?? raw.assigned_team_id    ?? null,
   };
 }
 
